@@ -72,6 +72,8 @@ foreach (var contract in contracts)
 {
     ValidateTarget(contract);
     var originalMilestones = contract.Milestones.ToArray();
+    var originalMilestoneCount = originalMilestones.Length;
+    var originalTrackingCount = originalMilestones.Count(item => item.PaymentTracking is not null);
     var originalIds = originalMilestones.Select(item => item.Id).ToHashSet();
     var originalTrackingIds = originalMilestones
         .Where(item => item.PaymentTracking is not null)
@@ -117,9 +119,9 @@ foreach (var contract in contracts)
     }
 
     ValidateSplit(contract, originalSecondTracking);
-    expectedMilestoneDelta += contract.Milestones.Count - originalMilestones.Length;
+    expectedMilestoneDelta += contract.Milestones.Count - originalMilestoneCount;
     expectedTrackingDelta += contract.Milestones.Count(item => item.PaymentTracking is not null) -
-        originalMilestones.Count(item => item.PaymentTracking is not null);
+        originalTrackingCount;
 
     Console.WriteLine(
         $"PLAN {contract.ContractNumber}: molds={contract.MoldCount}, " +
@@ -167,7 +169,10 @@ if (totalContractsAfter != totalContractsBefore ||
     totalTrackingsAfter != totalTrackingsBefore + expectedTrackingDelta)
 {
     throw new InvalidOperationException(
-        "Global row-count verification failed; transaction will roll back.");
+        "Global row-count verification failed; transaction will roll back. " +
+        $"Contracts expected/actual={totalContractsBefore}/{totalContractsAfter}; " +
+        $"milestones expected/actual={totalMilestonesBefore + expectedMilestoneDelta}/{totalMilestonesAfter}; " +
+        $"trackings expected/actual={totalTrackingsBefore + expectedTrackingDelta}/{totalTrackingsAfter}.");
 }
 
 if (apply)
