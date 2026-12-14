@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using DnaKalip.Api.Data;
 using DnaKalip.Api.Domain;
 using DnaKalip.Api.Entities;
+using DnaKalip.Api.Services.Contracts;
 using DnaKalip.Api.Services.Security;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +28,59 @@ Check(PasswordPolicy.Validate(" " + new string('a', 11) + " ") is not null, "Pad
 Check(!grants.Contains(Permissions.FinanceView) && grants.Contains(Permissions.ContractsEdit), "User overrides role grants");
 Check(Permissions.Effective([], [], true).Length == Permissions.Catalog.Count, "Admin has all grants");
 Check(Permissions.Effective([new("unknown", true)], [], false).Length == 0, "Unknown grants are ignored");
+var tmpContract = new Contract
+{
+    ContractType = "TMP",
+    FinanceTab = "tedarikci",
+    MoldCount = 2,
+    TotalAmount = 1000,
+    FormDataJson = """
+        {
+          "supplierPaymentOption2": true,
+          "supplierOpt2Amount60": "600",
+          "supplierOpt2Amount40": "400",
+          "moldAmounts": {
+            "supplierPaymentOption2_0": "350",
+            "supplierPaymentOption2_1": "250",
+            "supplierPaymentOption2_row_1_0": "220",
+            "supplierPaymentOption2_row_1_1": "180"
+          }
+        }
+        """,
+};
+tmpContract.Milestones.Add(new ContractMilestone
+{
+    Contract = tmpContract,
+    TrackingKey = "h_1",
+    MilestoneIndex = 1,
+    Rate = 40,
+    Amount = 400,
+    PaymentTracking = new PaymentTracking
+    {
+        Status = PaymentStatuses.Paid,
+        ApprovalDate = new DateOnly(2026, 12, 1),
+        PaymentDate = new DateOnly(2026, 12, 10),
+        InvoiceIssued = true,
+        InvoiceNumber = "TMP-OLD-001",
+    },
+});
+new ContractMilestoneSyncService().SyncFromFormData(tmpContract);
+var tmpMilestones = tmpContract.Milestones.OrderBy(item => item.SortOrder).ToArray();
+Check(
+    tmpMilestones.Select(item => item.TrackingKey).SequenceEqual(
+        ["h_0_alt_0", "h_0_alt_1", "h_1_alt_0", "h_1_alt_1"]),
+    "TMP option 2 splits both payment rows by mold");
+Check(
+    tmpMilestones.Select(item => item.Amount).SequenceEqual([350m, 250m, 220m, 180m]),
+    "TMP per-mold amounts remain independent");
+Check(
+    tmpMilestones.Where(item => item.MilestoneIndex == 1).All(item =>
+        item.PaymentTracking?.Status == PaymentStatuses.Paid &&
+        item.PaymentTracking.InvoiceIssued &&
+        item.PaymentTracking.InvoiceNumber == "TMP-OLD-001" &&
+        item.PaymentTracking.ApprovalDate == new DateOnly(2026, 12, 1) &&
+        item.PaymentTracking.PaymentDate == new DateOnly(2026, 12, 10)),
+    "Tracked TMP aggregate payment migrates to per-mold rows");
 var redacted = FinancialVisibility.Redact(JsonNode.Parse("""
 {"totalAmount":9876,"milestones":[{"amount":456,"rate":30}],"formDataJson":"{\"partName\":\"Part\",\"totalAmount\":9876,\"moldAmounts\":{\"0\":456},\"futureField\":42}","exchangeRates":{"EUR":80}}
 """))!;

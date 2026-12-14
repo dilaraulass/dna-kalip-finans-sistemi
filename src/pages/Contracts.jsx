@@ -652,6 +652,12 @@ function getMoldIndexes(moldCount) {
   return Array.from({ length: count }, (_, index) => index);
 }
 
+function getSupplierMoldAmountKey(optionName, rowIndex, moldIndex) {
+  return rowIndex === 0
+    ? `${optionName}_${moldIndex}`
+    : `${optionName}_row_${rowIndex}_${moldIndex}`;
+}
+
 function calculatePaymentAmount(totalAmount, rate, currency) {
   const amount = (parseAmount(totalAmount) * (Number(rate) || 0)) / 100;
 
@@ -2179,6 +2185,7 @@ function SupplierPaymentTermsSection({ form, onChange, onNestedChange }) {
           onChange={onChange}
           title="2. SEÇENEK"
           description="(Tasarım ve MAP0 İşçilik Anlaşmalarında Yapılacak Olan Ödeme Planı)"
+          splitRowIndexes={form.contractType === "TMP" ? [0, 1] : [0]}
           rows={[
             ["%60", "supplierOpt2Amount60", "Kalıp tasarımı onayı ve döküm/çelik malzemenin inmesi sonrasında, (+60 GÜN)"],
             ["%40", "supplierOpt2Amount40", "Kalıbın DNA KALIP sahasına teslimi ve kalite onayı sonrasında. (+60 GÜN)"],
@@ -2236,6 +2243,7 @@ function SupplierPaymentOption({
   rows,
   form,
   onNestedChange,
+  splitRowIndexes = [0],
 }) {
   return (
     <div className="contract-payment-option">
@@ -2264,10 +2272,14 @@ function SupplierPaymentOption({
                   value={form[amountName]}
                   onChange={onChange}
                 />
-                {checked && rowIndex === 0 && (
+                {checked && splitRowIndexes.includes(rowIndex) && (
                   <div className="contract-mold-subfields payment">
                     {getMoldIndexes(form.moldCount).map((moldIndex) => {
-                      const fieldKey = `${optionName}_${moldIndex}`;
+                      const fieldKey = getSupplierMoldAmountKey(
+                        optionName,
+                        rowIndex,
+                        moldIndex,
+                      );
 
                       return (
                         <label key={fieldKey}>

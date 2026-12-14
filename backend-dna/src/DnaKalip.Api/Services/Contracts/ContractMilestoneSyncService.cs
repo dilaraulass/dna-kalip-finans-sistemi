@@ -54,6 +54,17 @@ public sealed class ContractMilestoneSyncService
         var desiredTrackingKeys = desiredMilestones
             .Select(milestone => milestone.TrackingKey)
             .ToHashSet();
+        var replacedParentMilestones = contract.Milestones
+            .Where(milestone =>
+                milestone.SubMilestoneIndex is null &&
+                !desiredTrackingKeys.Contains(milestone.TrackingKey) &&
+                desiredMilestones.Any(desired =>
+                    desired.MilestoneIndex == milestone.MilestoneIndex &&
+                    desired.SubMilestoneIndex.HasValue))
+            .ToDictionary(milestone => milestone.MilestoneIndex);
+        var replacedParentTrackingKeys = replacedParentMilestones.Values
+            .Select(milestone => milestone.TrackingKey)
+            .ToHashSet();
 
         foreach (var desiredMilestone in desiredMilestones)
         {
@@ -63,6 +74,10 @@ public sealed class ContractMilestoneSyncService
             {
                 ApplyDesiredMilestone(existingMilestone, desiredMilestone);
                 EnsurePendingTracking(existingMilestone);
+                CopyReplacedParentTracking(
+                    existingMilestone,
+                    desiredMilestone,
+                    replacedParentMilestones);
                 continue;
             }
 
@@ -73,13 +88,18 @@ public sealed class ContractMilestoneSyncService
 
             ApplyDesiredMilestone(newMilestone, desiredMilestone);
             EnsurePendingTracking(newMilestone);
+            CopyReplacedParentTracking(
+                newMilestone,
+                desiredMilestone,
+                replacedParentMilestones);
             contract.Milestones.Add(newMilestone);
         }
 
         var removableMilestones = contract.Milestones
             .Where(milestone =>
                 !desiredTrackingKeys.Contains(milestone.TrackingKey) &&
-                !HasMeaningfulPaymentTracking(milestone.PaymentTracking))
+                (!HasMeaningfulPaymentTracking(milestone.PaymentTracking) ||
+                    replacedParentTrackingKeys.Contains(milestone.TrackingKey)))
             .ToList();
 
         foreach (var removableMilestone in removableMilestones)
@@ -112,7 +132,11 @@ public sealed class ContractMilestoneSyncService
 
             return contract.FinanceTab == FinanceTabs.Customer
                 ? BuildCustomerMilestones(root, contract.TotalAmount)
-                : BuildSupplierMilestones(root, contract.TotalAmount, contract.MoldCount);
+                : BuildSupplierMilestones(
+                    root,
+                    contract.TotalAmount,
+                    contract.MoldCount,
+                    contract.ContractType);
         }
     }
 
@@ -154,7 +178,8 @@ public sealed class ContractMilestoneSyncService
     private static IReadOnlyList<DesiredMilestone> BuildSupplierMilestones(
         JsonElement root,
         decimal totalAmount,
-        int moldCount)
+        int moldCount,
+        string? contractType)
     {
         var milestones = new List<DesiredMilestone>();
         var milestoneIndex = 0;
@@ -173,11 +198,19 @@ public sealed class ContractMilestoneSyncService
                 var amount = GetDecimal(root, row.AmountField)
                     ?? (totalAmount > 0 ? totalAmount * row.Rate / 100 : 0);
 
-                if (rowIndex == 0 && moldCount > 1)
+                if (ShouldSplitByMold(
+                        contractType,
+                        option.OptionName,
+                        rowIndex) &&
+                    moldCount > 1)
                 {
                     for (var subIndex = 0; subIndex < moldCount; subIndex++)
                     {
-                        var subAmount = GetMoldAmount(root, option.OptionName, subIndex)
+                        var subAmount = GetMoldAmount(
+                                root,
+                                option.OptionName,
+                                rowIndex,
+                                subIndex)
                             ?? amount / moldCount;
 
                         milestones.Add(new DesiredMilestone(
@@ -213,6 +246,21 @@ public sealed class ContractMilestoneSyncService
         return milestones;
     }
 
+    private static bool ShouldSplitByMold(
+        string? contractType,
+        string optionName,
+        int rowIndex)
+    {
+        if (rowIndex == 0)
+        {
+            return true;
+        }
+
+        return string.Equals(contractType, "TMP", StringComparison.OrdinalIgnoreCase) &&
+            optionName == "supplierPaymentOption2" &&
+            rowIndex == 1;
+    }
+
     private static void ApplyDesiredMilestone(
         ContractMilestone milestone,
         DesiredMilestone desiredMilestone)
@@ -237,13 +285,42 @@ public sealed class ContractMilestoneSyncService
         };
     }
 
+    private static void CopyReplacedParentTracking(
+        ContractMilestone milestone,
+        DesiredMilestone desiredMilestone,
+        IReadOnlyDictionary<int, ContractMilestone> replacedParentMilestones)
+    {
+        if (!desiredMilestone.SubMilestoneIndex.HasValue ||
+            HasMeaningfulPaymentTracking(milestone.PaymentTracking) ||
+            !replacedParentMilestones.TryGetValue(
+                desiredMilestone.MilestoneIndex,
+                out var replacedParent) ||
+            replacedParent.PaymentTracking is null ||
+            milestone.PaymentTracking is null)
+        {
+            return;
+        }
+
+        var source = replacedParent.PaymentTracking;
+        var target = milestone.PaymentTracking;
+        target.ApprovalDate = source.ApprovalDate;
+        target.PaymentDate = source.PaymentDate;
+        target.Status = source.Status;
+        target.DueDaysOverride = source.DueDaysOverride;
+        target.InvoiceIssued = source.InvoiceIssued;
+        target.InvoiceNumber = source.InvoiceNumber;
+        target.CreatedAt = source.CreatedAt;
+    }
+
     private static bool HasMeaningfulPaymentTracking(PaymentTracking? tracking)
     {
         return tracking is not null &&
             (tracking.Status == PaymentStatuses.Paid ||
             tracking.ApprovalDate.HasValue ||
             tracking.PaymentDate.HasValue ||
-            tracking.DueDaysOverride.HasValue);
+            tracking.DueDaysOverride.HasValue ||
+            tracking.InvoiceIssued ||
+            !string.IsNullOrWhiteSpace(tracking.InvoiceNumber));
     }
 
     private static string? GetString(JsonElement root, string propertyName)
@@ -277,7 +354,11 @@ public sealed class ContractMilestoneSyncService
         return ParseDecimal(value);
     }
 
-    private static decimal? GetMoldAmount(JsonElement root, string optionName, int subIndex)
+    private static decimal? GetMoldAmount(
+        JsonElement root,
+        string optionName,
+        int rowIndex,
+        int subIndex)
     {
         if (!root.TryGetProperty("moldAmounts", out var moldAmounts) ||
             moldAmounts.ValueKind != JsonValueKind.Object)
@@ -285,7 +366,9 @@ public sealed class ContractMilestoneSyncService
             return null;
         }
 
-        var fieldName = $"{optionName}_{subIndex}";
+        var fieldName = rowIndex == 0
+            ? $"{optionName}_{subIndex}"
+            : $"{optionName}_row_{rowIndex}_{subIndex}";
 
         return moldAmounts.TryGetProperty(fieldName, out var amount)
             ? ParseDecimal(GetElementValue(amount))
