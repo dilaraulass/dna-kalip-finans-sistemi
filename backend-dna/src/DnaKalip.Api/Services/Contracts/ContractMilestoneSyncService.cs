@@ -211,7 +211,7 @@ public sealed class ContractMilestoneSyncService
                                 option.OptionName,
                                 rowIndex,
                                 subIndex)
-                            ?? amount / moldCount;
+                            ?? SplitAmount(amount, moldCount, subIndex);
 
                         milestones.Add(new DesiredMilestone(
                             $"h_{milestoneIndex}_alt_{subIndex}",
@@ -244,6 +244,18 @@ public sealed class ContractMilestoneSyncService
         }
 
         return milestones;
+    }
+
+    private static decimal SplitAmount(decimal amount, int partCount, int partIndex)
+    {
+        var roundedShare = decimal.Round(
+            amount / partCount,
+            2,
+            MidpointRounding.AwayFromZero);
+
+        return partIndex == partCount - 1
+            ? amount - (roundedShare * (partCount - 1))
+            : roundedShare;
     }
 
     private static bool ShouldSplitByMold(

@@ -81,6 +81,30 @@ Check(
         item.PaymentTracking.ApprovalDate == new DateOnly(2026, 12, 1) &&
         item.PaymentTracking.PaymentDate == new DateOnly(2026, 12, 10)),
     "Tracked TMP aggregate payment migrates to per-mold rows");
+var roundedTmpContract = new Contract
+{
+    ContractType = "TMP",
+    FinanceTab = "tedarikci",
+    MoldCount = 3,
+    TotalAmount = 1000,
+    FormDataJson = """
+        {
+          "supplierPaymentOption2": true,
+          "supplierOpt2Amount60": "600",
+          "supplierOpt2Amount40": "400"
+        }
+        """,
+};
+new ContractMilestoneSyncService().SyncFromFormData(roundedTmpContract);
+var roundedSecondMilestone = roundedTmpContract.Milestones
+    .Where(item => item.MilestoneIndex == 1)
+    .OrderBy(item => item.SubMilestoneIndex)
+    .Select(item => item.Amount)
+    .ToArray();
+Check(
+    roundedSecondMilestone.SequenceEqual([133.33m, 133.33m, 133.34m]) &&
+    roundedSecondMilestone.Sum() == 400m,
+    "TMP equal split keeps the exact milestone total");
 var redacted = FinancialVisibility.Redact(JsonNode.Parse("""
 {"totalAmount":9876,"milestones":[{"amount":456,"rate":30}],"formDataJson":"{\"partName\":\"Part\",\"totalAmount\":9876,\"moldAmounts\":{\"0\":456},\"futureField\":42}","exchangeRates":{"EUR":80}}
 """))!;
