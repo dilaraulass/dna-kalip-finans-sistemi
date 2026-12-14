@@ -89,12 +89,32 @@ foreach (var contract in contracts)
     var addedMilestones = contract.Milestones
         .Where(item => !originalIds.Contains(item.Id))
         .ToArray();
-    db.ContractMilestones.RemoveRange(removedMilestones);
-    db.ContractMilestones.AddRange(addedMilestones);
-    db.PaymentTrackings.AddRange(addedMilestones
-        .Where(item => item.PaymentTracking is not null &&
-            !originalTrackingIds.Contains(item.PaymentTracking.Id))
-        .Select(item => item.PaymentTracking!));
+
+    foreach (var removedMilestone in removedMilestones)
+    {
+        if (removedMilestone.PaymentTracking is not null)
+        {
+            db.Entry(removedMilestone.PaymentTracking).State = EntityState.Deleted;
+        }
+
+        db.Entry(removedMilestone).State = EntityState.Deleted;
+    }
+
+    foreach (var milestone in contract.Milestones)
+    {
+        if (!originalIds.Contains(milestone.Id))
+        {
+            milestone.ContractId = contract.Id;
+            db.Entry(milestone).State = EntityState.Added;
+        }
+
+        if (milestone.PaymentTracking is not null &&
+            !originalTrackingIds.Contains(milestone.PaymentTracking.Id))
+        {
+            milestone.PaymentTracking.ContractMilestoneId = milestone.Id;
+            db.Entry(milestone.PaymentTracking).State = EntityState.Added;
+        }
+    }
 
     ValidateSplit(contract, originalSecondTracking);
     expectedMilestoneDelta += contract.Milestones.Count - originalMilestones.Length;
@@ -107,7 +127,24 @@ foreach (var contract in contracts)
         $"secondRows={contract.Milestones.Count(item => item.MilestoneIndex == 1)}");
 }
 
-await db.SaveChangesAsync();
+try
+{
+    await db.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException exception)
+{
+    foreach (var entry in exception.Entries)
+    {
+        var key = string.Join(
+            ", ",
+            entry.Metadata.FindPrimaryKey()!.Properties.Select(property =>
+                $"{property.Name}={entry.Property(property.Name).CurrentValue}"));
+        Console.Error.WriteLine(
+            $"CONCURRENCY {entry.Metadata.ClrType.Name} state={entry.State} key={key}");
+    }
+
+    throw;
+}
 db.ChangeTracker.Clear();
 
 var verifiedContracts = await db.Contracts
