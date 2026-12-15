@@ -5,12 +5,47 @@ import {
   buildExpenseInvoices,
   buildFinancialAnalysis,
   buildFinanceMilestones,
+  calculatePaymentDate,
   convertAmount,
   formatMoney,
   extractAmount,
   isCustomerContract,
   getContractCurrencyRow,
+  getAutoAdjustedPaymentDate,
 } from "./financeService.js";
+
+test("payment date is calculated from approval date and due days", () => {
+  assert.equal(calculatePaymentDate("2026-12-16", 60), "2027-02-14");
+  assert.equal(calculatePaymentDate("2026-12-16", 0), "2026-12-16");
+  assert.equal(calculatePaymentDate("", 60), "");
+  assert.equal(calculatePaymentDate("2026-12-16", -1), "");
+});
+
+test("automatic payment date follows approval and due changes without overwriting manual dates", () => {
+  assert.equal(getAutoAdjustedPaymentDate({
+    currentApprovalDate: "",
+    currentDueDays: 60,
+    currentPaymentDate: "",
+    nextApprovalDate: "2026-12-16",
+    nextDueDays: 60,
+  }), "2027-02-14");
+
+  assert.equal(getAutoAdjustedPaymentDate({
+    currentApprovalDate: "2026-12-16",
+    currentDueDays: 60,
+    currentPaymentDate: "2027-02-14",
+    nextApprovalDate: "2026-12-20",
+    nextDueDays: 60,
+  }), "2027-02-18");
+
+  assert.equal(getAutoAdjustedPaymentDate({
+    currentApprovalDate: "2026-12-16",
+    currentDueDays: 60,
+    currentPaymentDate: "2027-03-01",
+    nextApprovalDate: "2026-12-20",
+    nextDueDays: 60,
+  }), "2027-03-01");
+});
 
 test("redacted financial values remain hidden across currency views", () => {
   assert.equal(convertAmount(null, "EUR", "TRY", { EUR: 50 }), null);

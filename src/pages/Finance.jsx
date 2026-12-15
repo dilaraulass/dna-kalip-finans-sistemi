@@ -8,6 +8,7 @@ import {
   buildContractInvoiceArchiveRows,
   convertAmount,
   formatMoney,
+  getAutoAdjustedPaymentDate,
   getContractCurrencyRow,
 } from "../services/financeService";
 import {
@@ -726,10 +727,25 @@ function Finance() {
     const activeDueDays = changes.activeDueDays ?? row.activeDueDays;
     const dueDaysOverride =
       activeDueDays === row.defaultDueDays ? null : activeDueDays;
+    const approvalDate = (changes.approvalDate ?? row.approvalDate) || null;
+    const shouldAutoAdjustPaymentDate =
+      can("payments.edit") &&
+      !Object.hasOwn(changes, "paymentDate") &&
+      (Object.hasOwn(changes, "approvalDate") ||
+        Object.hasOwn(changes, "activeDueDays"));
+    const paymentDate = shouldAutoAdjustPaymentDate
+      ? getAutoAdjustedPaymentDate({
+          currentApprovalDate: row.approvalDate,
+          currentDueDays: row.activeDueDays,
+          currentPaymentDate: row.paymentDate,
+          nextApprovalDate: approvalDate,
+          nextDueDays: activeDueDays,
+        }) || null
+      : (changes.paymentDate ?? row.paymentDate) || null;
 
     const payload = {
-      approvalDate: (changes.approvalDate ?? row.approvalDate) || null,
-      paymentDate: (changes.paymentDate ?? row.paymentDate) || null,
+      approvalDate,
+      paymentDate,
       status: changes.paymentStatus ?? row.paymentStatus,
       dueDaysOverride,
       ...(invoiceFieldsChanged
@@ -751,8 +767,8 @@ function Finance() {
               ...currentRow,
               ...changes,
               activeDueDays,
-              approvalDate: changes.approvalDate ?? row.approvalDate,
-              paymentDate: changes.paymentDate ?? row.paymentDate,
+              approvalDate,
+              paymentDate,
               paymentStatus: changes.paymentStatus ?? row.paymentStatus,
               invoiceIssued,
               invoiceNumber,

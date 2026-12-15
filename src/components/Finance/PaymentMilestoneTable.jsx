@@ -13,6 +13,7 @@ import {
 } from "../../constants/financeConstants";
 import { formatMoney } from "../../services/financeService";
 import StatusBadge from "../ui/StatusBadge";
+import { FiEdit3 } from "react-icons/fi";
 
 function PaymentMilestoneTable({
   activeTab,
@@ -244,7 +245,11 @@ function PaymentMilestoneTable({
               : field === "paymentStatus"
                 ? row.paymentStatus
                 : row[field] || "";
-          confirmPaymentEdit(() => setEditingCell({ rowId: row.id, field, value, initial: value }));
+          const openEditor = () =>
+            setEditingCell({ rowId: row.id, field, value, initial: value });
+
+          if (editingCell) confirmPaymentEdit(openEditor);
+          else openEditor();
         }}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
@@ -253,7 +258,8 @@ function PaymentMilestoneTable({
           }
         }}
       >
-        {displayValue}
+        <span>{displayValue}</span>
+        <FiEdit3 className="finance-editable-cell-icon" aria-hidden="true" />
       </button>
     );
   }

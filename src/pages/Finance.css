@@ -298,6 +298,10 @@
   font: inherit;
   text-align: inherit;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 
 .finance-editable-cell:hover,
@@ -309,6 +313,12 @@
 
 .finance-editable-cell:disabled {
   cursor: wait;
+}
+
+.finance-editable-cell-icon {
+  flex: 0 0 auto;
+  color: #64748b;
+  font-size: 13px;
 }
 
 .finance-editable-input {

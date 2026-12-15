@@ -8,7 +8,10 @@ import {
   PAYMENT_STATUSES,
   PAYMENT_STATUS_OPTIONS,
 } from "../../constants/financeConstants";
-import { formatMoney } from "../../services/financeService";
+import {
+  formatMoney,
+  getAutoAdjustedPaymentDate,
+} from "../../services/financeService";
 
 function getInitialForm(selectedRow) {
   return {
@@ -19,26 +22,6 @@ function getInitialForm(selectedRow) {
     invoiceIssued: Boolean(selectedRow?.invoiceIssued),
     invoiceNumber: selectedRow?.invoiceNumber || "",
   };
-}
-
-function calculatePaymentDate(approvalDate, dueDays) {
-  const parsedDueDays = Number.parseInt(dueDays, 10);
-
-  if (!approvalDate || !Number.isFinite(parsedDueDays)) {
-    return "";
-  }
-
-  const [year, month, day] = approvalDate.split("-").map(Number);
-
-  if (!year || !month || !day) {
-    return "";
-  }
-
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  date.setUTCDate(date.getUTCDate() + parsedDueDays);
-
-  return date.toISOString().slice(0, 10);
 }
 
 function FinanceDetail({
@@ -66,19 +49,14 @@ function FinanceDetail({
       };
 
       if (name === "approvalDate" || name === "dueDays") {
-        const previousAutoPaymentDate = calculatePaymentDate(
-          currentForm.approvalDate,
-          currentForm.dueDays,
-        );
-        const shouldUpdatePaymentDate =
-          !currentForm.paymentDate ||
-          currentForm.paymentDate === previousAutoPaymentDate;
-
-        if (shouldUpdatePaymentDate && can("payments.edit")) {
-          nextForm.paymentDate = calculatePaymentDate(
-            nextForm.approvalDate,
-            nextForm.dueDays,
-          );
+        if (can("payments.edit")) {
+          nextForm.paymentDate = getAutoAdjustedPaymentDate({
+            currentApprovalDate: currentForm.approvalDate,
+            currentDueDays: currentForm.dueDays,
+            currentPaymentDate: currentForm.paymentDate,
+            nextApprovalDate: nextForm.approvalDate,
+            nextDueDays: nextForm.dueDays,
+          });
         }
       }
 

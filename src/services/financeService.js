@@ -18,6 +18,43 @@ function getTodayValue() {
   return `${year}-${month}-${day}`;
 }
 
+export function calculatePaymentDate(approvalDate, dueDays) {
+  const parsedDueDays = Number.parseInt(dueDays, 10);
+
+  if (!approvalDate || !Number.isFinite(parsedDueDays) || parsedDueDays < 0) {
+    return "";
+  }
+
+  const approvalTimestamp = getDateTimestamp(approvalDate);
+
+  if (approvalTimestamp === null) {
+    return "";
+  }
+
+  return new Date(approvalTimestamp + parsedDueDays * DAY_IN_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export function getAutoAdjustedPaymentDate({
+  currentApprovalDate,
+  currentDueDays,
+  currentPaymentDate,
+  nextApprovalDate,
+  nextDueDays,
+}) {
+  const previousAutoPaymentDate = calculatePaymentDate(
+    currentApprovalDate,
+    currentDueDays,
+  );
+
+  if (currentPaymentDate && currentPaymentDate !== previousAutoPaymentDate) {
+    return currentPaymentDate;
+  }
+
+  return calculatePaymentDate(nextApprovalDate, nextDueDays);
+}
+
 export function extractAmount(value) {
   if (typeof value === "number") return value;
   if (!value) return 0;
