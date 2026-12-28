@@ -256,21 +256,30 @@ function ProjectForm({ project, companies, types, operationTypes, id, editable, 
               required={name === "workOrderNumber" && Boolean(id)}
               aria-invalid={name === "workOrderNumber" && conflict}
               aria-describedby={name === "workOrderNumber" ? (conflict ? "project-save-error" : "project-number-help") : undefined} />
-            {name === "workOrderNumber" && <small id="project-number-help">{id ? "Gerekirse değiştirebilirsiniz."
-              : project.suggestionUnavailable ? "Öneri alınamadı. Numara girebilir veya boş bırakarak kayıtta tekrar deneyebilirsiniz."
-                : "Önerilen numarayı değiştirebilirsiniz. Boş bırakırsanız kayıtta otomatik atanır."}</small>}
+            {name === "workOrderNumber" && <small className="project-help" id="project-number-help">{id ? "Gerekirse değiştirebilirsiniz."
+              : project.suggestionUnavailable ? "Öneri alınamadı. Boş bırakırsanız kayıtta tekrar denenir."
+                : "Boş bırakırsanız otomatik atanır."}</small>}
           </label>)}
-          <label><span>Proje türü</span><select name="projectTypeId" value={form.projectTypeId} onChange={change} required>
-            <option value="">Tür seçin</option>{typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-          </select></label>
-          {editable && <div>
-            {typeName === null ? <button type="button" className="companies-secondary-btn" onClick={() => setTypeName("")}>Proje türü ekle</button>
-              : <><label><span>Yeni proje türü</span><input maxLength={100} value={typeName} disabled={typeBusy}
+          <div className="project-type-field">
+            <div className="project-field-heading">
+              <label htmlFor="project-type-select">Proje türü</label>
+              {editable && typeName === null && <button type="button" className="project-link"
+                onClick={() => setTypeName("")}>Yeni tür ekle</button>}
+            </div>
+            <select id="project-type-select" name="projectTypeId" value={form.projectTypeId} onChange={change} required>
+              <option value="">Tür seçin</option>{typeOptions.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+            </select>
+          </div>
+          {editable && (typeName !== null || typeError) && <div className="project-type-editor">
+            {typeName !== null && <>
+              <label><span>Yeni proje türü</span><input maxLength={100} value={typeName} disabled={typeBusy}
                 onChange={event => setTypeName(event.target.value)}
                 onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} /></label>
+              <div className="project-type-actions">
                 <button type="button" className="companies-secondary-btn" disabled={typeBusy || !typeName.trim()} onClick={addType}>Türü kaydet</button>
                 <button type="button" className="companies-secondary-btn" disabled={typeBusy} onClick={() => { setTypeName(null); setTypeError(""); }}>Vazgeç</button>
-              </>}
+              </div>
+            </>}
             {typeError && <small role="alert">{typeError}</small>}
           </div>}
           {[["customerId", "Müşteri"], ["endCustomerId", "Ana müşteri"]].map(([name, label]) =>

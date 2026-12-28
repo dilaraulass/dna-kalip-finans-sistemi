@@ -12,12 +12,26 @@
 .project-form label.project-completion-toggle { display: flex; flex-direction: row; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .project-form .project-completion-toggle input { width: auto; margin: 0; }
 .projects-pagination { display: flex; justify-content: flex-end; align-items: center; gap: .75rem; padding: 1rem; }
-.project-form fieldset { border: 1px solid #e2e8f0; border-radius: .6rem; margin: 0; min-width: 0; padding: 1rem; }
-.project-form legend { font-weight: 600; padding: 0 .35rem; }
-.project-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+.company-form.project-form { font-size: .875rem; }
+.project-form fieldset { border: 1px solid #e2e8f0; border-radius: .65rem; margin: 0; min-width: 0; padding: .85rem 1rem 1rem; }
+.project-form legend { color: #1e293b; font-size: .9375rem; font-weight: 600; padding: 0 .35rem; }
+.project-form label { color: #334155; font-size: .8125rem; font-weight: 500; gap: .375rem; }
+.project-form input, .project-form select { font-size: .875rem; font-weight: 400; }
+.project-form input::placeholder { color: #64748b; opacity: 1; }
+.project-form small { color: #475569; font-size: .8125rem; font-weight: 400; line-height: 1.4; }
+.project-form .companies-secondary-btn { font-size: .8125rem; font-weight: 500; }
+.project-form input:focus-visible, .project-form select:focus-visible, .project-form button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.project-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .85rem 1rem; }
 .project-dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.project-fields small { color: #475569; line-height: 1.35; }
 .project-fields input, .project-fields select { width: 100%; min-width: 0; }
+.project-type-field { display: grid; gap: .375rem; min-width: 0; }
+.project-field-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem; }
+.project-field-heading .project-link { font-size: .8125rem; font-weight: 500; }
+.project-type-editor { grid-column: 1 / -1; display: grid; gap: .5rem; padding: .75rem; border-radius: .5rem; background: #f8fafc; }
+.project-type-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .project-form [role="alert"] button { margin-top: .5rem; }
 .project-finance-detail { display: grid; gap: .85rem; }
 .project-finance-detail h3, .project-finance-detail p { margin: 0; }
@@ -38,8 +52,11 @@
 .project-reference-image { display: block; max-width: 100%; max-height: 230px; object-fit: contain; border: 1px solid #e2e8f0; border-radius: .5rem; }
 .project-contracts section + section { margin-top: 1rem; }
 .project-contracts h3 { margin: 0 0 .5rem; font-size: .95rem; }
-.project-suggestions .project-fields { margin: .6rem 0; }
-.project-suggestions > small { display: block; margin: .4rem 0; color: #475569; }
+.project-form .project-suggestions { background: #f8fafc; }
+.project-suggestions > small { display: block; margin: 0 0 .7rem; }
+.project-suggestions .project-suggestion-search { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) auto; gap: .5rem; align-items: end; }
+.project-suggestion-search .companies-secondary-btn { height: 42px; }
+.project-suggestion-search + small { margin: .6rem 0 0; }
 .project-suggestions ul { list-style: none; padding: 0; margin: .6rem 0; }
 .project-suggestions li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem 0; }
 .project-operation-row, .project-supplier-row { display: grid; align-items: end; gap: .5rem; }
@@ -47,5 +64,9 @@
 .project-supplier-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .project-mold-card select, .project-mold-card input { width: 100%; min-width: 0; }
 @media (max-width: 520px) { .project-fields, .project-dates { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .project-suggestions .project-suggestion-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .project-suggestion-search label:first-child { grid-column: 1 / -1; }
+}
 @media (max-width: 420px) { .project-operation-row { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .project-supplier-row { grid-template-columns: 1fr; } }
