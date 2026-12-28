@@ -295,6 +295,9 @@ namespace DnaKalip.Api.Migrations
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
 
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ProjectNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
@@ -336,6 +339,8 @@ namespace DnaKalip.Api.Migrations
                         .IsUnique();
 
                     b.HasIndex("IsArchived");
+
+                    b.HasIndex("ProjectId");
 
                     b.HasIndex("WorkOrderNumber");
 
@@ -392,6 +397,21 @@ namespace DnaKalip.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("ContractMilestones");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ContractMoldCoverage", b =>
+                {
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProjectMoldSupplierId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ContractId", "ProjectMoldSupplierId");
+
+                    b.HasIndex("ProjectMoldSupplierId");
+
+                    b.ToTable("ContractMoldCoverage", (string)null);
                 });
 
             modelBuilder.Entity("DnaKalip.Api.Entities.ExchangeRate", b =>
@@ -482,6 +502,13 @@ namespace DnaKalip.Api.Migrations
                     b.Property<DateOnly?>("PaymentDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("ProjectCostKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid?>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("SourceInvoiceId")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)")
@@ -491,6 +518,9 @@ namespace DnaKalip.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(25)
                         .HasColumnType("nvarchar(25)");
+
+                    b.Property<Guid?>("SupplierContractId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("WorkOrderNumber")
                         .HasMaxLength(50)
@@ -506,13 +536,20 @@ namespace DnaKalip.Api.Migrations
 
                     b.HasIndex("IsArchived");
 
+                    b.HasIndex("ProjectId");
+
                     b.HasIndex("SourceInvoiceId")
                         .IsUnique()
                         .HasFilter("[SourceInvoiceId] IS NOT NULL");
 
+                    b.HasIndex("SupplierContractId");
+
                     b.HasIndex("WorkOrderNumber");
 
-                    b.ToTable("ExpenseInvoices");
+                    b.ToTable("ExpenseInvoices", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpenseInvoices_ProjectCost", "([ProjectCostKind] IS NULL AND [SupplierContractId] IS NULL) OR ([ProjectId] IS NOT NULL AND [ProjectCostKind] IS NOT NULL AND (([ProjectCostKind] = 'independent' AND [SupplierContractId] IS NULL) OR ([ProjectCostKind] = 'contract' AND [SupplierContractId] IS NOT NULL)))");
+                        });
                 });
 
             modelBuilder.Entity("DnaKalip.Api.Entities.ExpenseType", b =>
@@ -568,6 +605,79 @@ namespace DnaKalip.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DnaKalip.Api.Entities.OperationType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("OperationTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "ÇEKME"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "ÇEVRE KESME"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "AÇINIM KESME"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "DELME"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "KAMLI DELME"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Name = "KAMLI KESME"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Name = "BÜKME"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Name = "KAMLI BÜKME"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Name = "KALİBRE"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Name = "DİŞ ÇEKME"
+                        });
+                });
+
             modelBuilder.Entity("DnaKalip.Api.Entities.PaymentTracking", b =>
                 {
                     b.Property<Guid>("Id")
@@ -609,6 +719,278 @@ namespace DnaKalip.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("PaymentTrackings");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.Project", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("ActualEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ActualFirstSampleDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ActualStartDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("CompletedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("EndCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("PlannedEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("PlannedFirstSampleDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("PlannedStartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ProjectCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("ProjectTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RfqNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("WorkOrderNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndCustomerId");
+
+                    b.HasIndex("ProjectTypeId");
+
+                    b.HasIndex("WorkOrderNumber")
+                        .IsUnique();
+
+                    b.HasIndex("CustomerId", "RfqNumber");
+
+                    b.ToTable("Projects", t =>
+                        {
+                            t.HasCheckConstraint("CK_Projects_WorkOrderNumber", "LEN(LTRIM(RTRIM([WorkOrderNumber]))) > 0");
+                        });
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectFinanceOverride", b =>
+                {
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("AmountTry")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("ProjectId", "Kind");
+
+                    b.ToTable("ProjectFinanceOverrides", (string)null);
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("ActualStartDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PlannedEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("PlannedStartDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("ProjectMolds", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProjectMolds_Number", "[Number] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMoldOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OperationTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProjectMoldId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationTypeId");
+
+                    b.HasIndex("ProjectMoldId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("ProjectMoldOperations", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProjectMoldOperations_Number", "[Number] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMoldSupplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ContractTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsInHouse")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("ProjectMoldId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("ContractTypeId");
+
+                    b.HasIndex("ProjectMoldId")
+                        .IsUnique()
+                        .HasFilter("[IsInHouse] = 1");
+
+                    b.HasIndex("ProjectMoldId", "CompanyId")
+                        .IsUnique()
+                        .HasFilter("[CompanyId] IS NOT NULL");
+
+                    b.ToTable("ProjectMoldSuppliers", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProjectMoldSuppliers_Source", "([IsInHouse] = 1 AND [CompanyId] IS NULL) OR ([IsInHouse] = 0 AND [CompanyId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectReference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("ImageData")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "ReferenceNumber")
+                        .IsUnique();
+
+                    b.ToTable("ProjectReferences");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("ProjectTypes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "OFF-TOOL"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Name = "MAP0"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Name = "FASON"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Name = "TASARIM"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Name = "REVİZYON"
+                        });
                 });
 
             modelBuilder.Entity("DnaKalip.Api.Entities.RolePermission", b =>
@@ -742,6 +1124,11 @@ namespace DnaKalip.Api.Migrations
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("DnaKalip.Api.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Company");
                 });
 
@@ -756,6 +1143,24 @@ namespace DnaKalip.Api.Migrations
                     b.Navigation("Contract");
                 });
 
+            modelBuilder.Entity("DnaKalip.Api.Entities.ContractMoldCoverage", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.Contract", null)
+                        .WithMany("MoldCoverage")
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DnaKalip.Api.Entities.ProjectMoldSupplier", "SupplierAssignment")
+                        .WithMany()
+                        .HasForeignKey("ProjectMoldSupplierId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_ContractMoldCoverage_SupplierAssignment");
+
+                    b.Navigation("SupplierAssignment");
+                });
+
             modelBuilder.Entity("DnaKalip.Api.Entities.ExpenseInvoice", b =>
                 {
                     b.HasOne("DnaKalip.Api.Entities.Company", "Company")
@@ -766,6 +1171,16 @@ namespace DnaKalip.Api.Migrations
                     b.HasOne("DnaKalip.Api.Entities.ExpenseType", "ExpenseType")
                         .WithMany()
                         .HasForeignKey("ExpenseTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DnaKalip.Api.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DnaKalip.Api.Entities.Contract", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierContractId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Company");
@@ -782,6 +1197,89 @@ namespace DnaKalip.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("ContractMilestone");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.Project", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DnaKalip.Api.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("EndCustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DnaKalip.Api.Entities.ProjectType", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectFinanceOverride", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMold", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.Project", null)
+                        .WithMany("Molds")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMoldOperation", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.OperationType", null)
+                        .WithMany()
+                        .HasForeignKey("OperationTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DnaKalip.Api.Entities.ProjectMold", null)
+                        .WithMany("Operations")
+                        .HasForeignKey("ProjectMoldId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMoldSupplier", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.Company", null)
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DnaKalip.Api.Entities.ProjectType", null)
+                        .WithMany()
+                        .HasForeignKey("ContractTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DnaKalip.Api.Entities.ProjectMold", "Mold")
+                        .WithMany("Suppliers")
+                        .HasForeignKey("ProjectMoldId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Mold");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectReference", b =>
+                {
+                    b.HasOne("DnaKalip.Api.Entities.Project", null)
+                        .WithMany("References")
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("DnaKalip.Api.Entities.RolePermission", b =>
@@ -845,11 +1343,27 @@ namespace DnaKalip.Api.Migrations
             modelBuilder.Entity("DnaKalip.Api.Entities.Contract", b =>
                 {
                     b.Navigation("Milestones");
+
+                    b.Navigation("MoldCoverage");
                 });
 
             modelBuilder.Entity("DnaKalip.Api.Entities.ContractMilestone", b =>
                 {
                     b.Navigation("PaymentTracking");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.Project", b =>
+                {
+                    b.Navigation("Molds");
+
+                    b.Navigation("References");
+                });
+
+            modelBuilder.Entity("DnaKalip.Api.Entities.ProjectMold", b =>
+                {
+                    b.Navigation("Operations");
+
+                    b.Navigation("Suppliers");
                 });
 #pragma warning restore 612, 618
         }

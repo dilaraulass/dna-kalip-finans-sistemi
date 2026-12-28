@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Xml.Linq;
 using System.Security.Claims;
 using DnaKalip.Api.Services.Security;
+using DnaKalip.Api.Services.Projects;
 
 namespace DnaKalip.Api.Endpoints;
 
@@ -149,6 +150,9 @@ public static class FinanceEndpoints
                         ? null
                         : invoice.Company.Name,
                     invoice.WorkOrderNumber,
+                    invoice.ProjectId,
+                    invoice.ProjectCostKind,
+                    invoice.SupplierContractId,
                     invoice.ExpenseTypeId,
                     InvoiceType = invoice.ExpenseType == null ? invoice.InvoiceType : invoice.ExpenseType.Name,
                     invoice.Description,
@@ -197,7 +201,8 @@ public static class FinanceEndpoints
                         status.StatusKey,
                         status.Status,
                         status.DaysUntilDue,
-                        invoice.ExpenseTypeId);
+                        invoice.ExpenseTypeId,
+                        invoice.ProjectId, invoice.ProjectCostKind, invoice.SupplierContractId);
                 })
                 .ToList();
 
@@ -477,10 +482,14 @@ public static class FinanceEndpoints
                 request.CompanyId!.Value,
                 cancellationToken);
 
+            var projectLink = await ProjectDocumentLink.ResolveAsync(db, principal, request.ProjectId, false,
+                null, null, NormalizeOptional(request.WorkOrderNumber), cancellationToken);
+            if (projectLink.Error is not null) return projectLink.Error;
             var invoice = new ExpenseInvoice
             {
                 CompanyId = request.CompanyId,
-                WorkOrderNumber = NormalizeOptional(request.WorkOrderNumber),
+                WorkOrderNumber = projectLink.WorkOrderNumber,
+                ProjectId = projectLink.Id,
                 ExpenseTypeId = expenseType!.Id,
                 InvoiceType = expenseType.Name,
                 Description = NormalizeOptional(request.Description) ?? companyName ?? string.Empty,
@@ -496,6 +505,9 @@ public static class FinanceEndpoints
                     : null,
             };
 
+            var costError = await ProjectInvoiceCost.ApplyAsync(db, invoice, projectLink.Id, request.CompanyId,
+                request.ProjectCostKind, request.SupplierContractId, principal.Has(Permissions.ProjectsView), cancellationToken);
+            if (costError is not null) return costError;
             db.ExpenseInvoices.Add(invoice);
             access.Audit(principal, "expense.create", invoice.Id,
                 new { invoice.CompanyId, invoice.InvoiceNumber }, workOrderNumber: invoice.WorkOrderNumber);
@@ -556,8 +568,15 @@ public static class FinanceEndpoints
                 request.CompanyId!.Value,
                 cancellationToken);
 
+            var projectLink = await ProjectDocumentLink.ResolveAsync(db, principal, request.ProjectId, request.ClearProject,
+                invoice.ProjectId, invoice.WorkOrderNumber, NormalizeOptional(request.WorkOrderNumber), cancellationToken);
+            if (projectLink.Error is not null) return projectLink.Error;
+            var costError = await ProjectInvoiceCost.ApplyAsync(db, invoice, projectLink.Id, request.CompanyId,
+                request.ProjectCostKind, request.SupplierContractId, principal.Has(Permissions.ProjectsView), cancellationToken);
+            if (costError is not null) return costError;
             invoice.CompanyId = request.CompanyId;
-            invoice.WorkOrderNumber = NormalizeOptional(request.WorkOrderNumber);
+            invoice.WorkOrderNumber = projectLink.WorkOrderNumber;
+            invoice.ProjectId = projectLink.Id;
             invoice.ExpenseTypeId = expenseType!.Id;
             invoice.InvoiceType = expenseType.Name;
             invoice.Description = NormalizeOptional(request.Description) ?? companyName ?? string.Empty;

@@ -1,4 +1,5 @@
 using DnaKalip.Api.Data;
+using DnaKalip.Api.Services.Projects;
 using DnaKalip.Api.Domain;
 using DnaKalip.Api.Dtos.Contracts;
 using DnaKalip.Api.Entities;
@@ -71,10 +72,7 @@ public static class ContractsEndpoints
                 });
             }
 
-            var query = db.Contracts.AsNoTracking();
-            var userId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            if (!principal.IsInRole(AppRoles.Admin))
-                query = query.Where(c => c.WorkflowStatus == "active" || c.CreatedByUserId == userId || c.AssignedToUserId == userId);
+            var query = db.Contracts.AsNoTracking().VisibleTo(principal);
 
             query = normalizedArchiveStatus switch
             {
@@ -150,6 +148,9 @@ public static class ContractsEndpoints
                 return Results.ValidationProblem(validationErrors);
             }
 
+            var projectLink = await ProjectDocumentLink.ResolveAsync(db, principal, request.ProjectId, false,
+                null, null, NormalizeOptional(request.WorkOrderNumber), cancellationToken);
+            if (projectLink.Error is not null) return projectLink.Error;
             var contractNumber = request.ContractNumber.Trim();
             var financeTab = request.FinanceTab.Trim().ToLowerInvariant();
             var currency = request.Currency.Trim().ToUpperInvariant();
@@ -220,7 +221,8 @@ public static class ContractsEndpoints
                 ContractDate = request.ContractDate,
                 Company = company,
                 CustomerProject = NormalizeOptional(request.CustomerProject),
-                WorkOrderNumber = NormalizeOptional(request.WorkOrderNumber),
+                WorkOrderNumber = projectLink.WorkOrderNumber,
+                ProjectId = projectLink.Id,
                 ReferenceNumber = NormalizeOptional(request.ReferenceNumber),
                 PartName = NormalizeOptional(request.PartName),
                 MoldCount = request.MoldCount ?? 1,
@@ -228,17 +230,22 @@ public static class ContractsEndpoints
                 Currency = currency,
                 ExchangeRateType = NormalizeOptional(request.ExchangeRateType),
                 FixedExchangeRate = request.FixedExchangeRate,
-                FormDataJson = NormalizeOptional(request.FormDataJson),
+                FormDataJson = projectLink.SyncContractForm(NormalizeOptional(request.FormDataJson)),
             };
 
+            var coverageError = await ContractMoldLinks.ApplyAsync(db, contract, principal, request.MoldSupplierIds,
+                projectLink.Id, company?.Id, financeTab, cancellationToken);
+            if (coverageError is not null) return coverageError;
             milestoneSyncService.SyncFromFormData(contract);
             if (contract.WorkflowStatus == "active" && (contract.Milestones.Count == 0 ||
                 Math.Abs(contract.Milestones.Sum(m => m.Amount) - contract.TotalAmount) > 0.05m))
                 return Results.BadRequest(new { message = "Aktif sözleşme için ödeme planının toplamı sözleşme bedeliyle eşleşmelidir." });
 
             db.Contracts.Add(contract);
-            access.Audit(principal, "contract.create", contract.Id, new { contract.WorkflowStatus }, contract);
-            await db.SaveChangesAsync(cancellationToken);
+            access.Audit(principal, "contract.create", contract.Id, new { contract.WorkflowStatus, coveredMolds = contract.MoldCoverage.Count }, contract);
+            try { await db.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateException ex) when (ContractMoldLinks.IsAssignmentConflict(ex))
+            { return Results.Conflict(new { message = "Kalıp ataması değişti. Projeyi kontrol edip tekrar deneyin." }); }
 
             var createdContract = await GetContractDetailAsync(
                 db,
@@ -269,6 +276,7 @@ public static class ContractsEndpoints
             }
 
             var contract = await db.Contracts
+                .Include(item => item.MoldCoverage)
                 .Include(item => item.Milestones)
                 .ThenInclude(milestone => milestone.PaymentTracking)
                 .FirstOrDefaultAsync(
@@ -291,6 +299,9 @@ public static class ContractsEndpoints
             if (contract.WorkflowStatus == "active" && request.TotalAmount <= 0)
                 return Results.BadRequest(new { message = "Aktif sözleşme tutarı sıfırdan büyük olmalıdır." });
 
+            var projectLink = await ProjectDocumentLink.ResolveAsync(db, principal, request.ProjectId, request.ClearProject,
+                contract.ProjectId, contract.WorkOrderNumber, NormalizeOptional(request.WorkOrderNumber), cancellationToken);
+            if (projectLink.Error is not null) return projectLink.Error;
             var contractNumber = request.ContractNumber.Trim();
             var financeTab = request.FinanceTab.Trim().ToLowerInvariant();
             var currency = request.Currency.Trim().ToUpperInvariant();
@@ -348,6 +359,10 @@ public static class ContractsEndpoints
                 }
             }
 
+            var coverageError = await ContractMoldLinks.ApplyAsync(db, contract, principal, request.MoldSupplierIds,
+                projectLink.Id, company?.Id, financeTab, cancellationToken);
+            if (coverageError is not null) return coverageError;
+            if (request.MoldSupplierIds is not null) db.Entry(contract).Property(c => c.ProjectId).IsModified = true;
             contract.ContractNumber = contractNumber;
             contract.FinanceTab = financeTab;
             contract.ContractType = NormalizeOptional(request.ContractType);
@@ -357,7 +372,8 @@ public static class ContractsEndpoints
             contract.ContractDate = request.ContractDate;
             contract.Company = company;
             contract.CustomerProject = NormalizeOptional(request.CustomerProject);
-            contract.WorkOrderNumber = NormalizeOptional(request.WorkOrderNumber);
+            contract.WorkOrderNumber = projectLink.WorkOrderNumber;
+            contract.ProjectId = projectLink.Id;
             contract.ReferenceNumber = NormalizeOptional(request.ReferenceNumber);
             contract.PartName = NormalizeOptional(request.PartName);
             contract.MoldCount = request.MoldCount ?? 1;
@@ -379,6 +395,7 @@ public static class ContractsEndpoints
                 contract.FormDataJson = existing.ToJsonString();
             }
 
+            contract.FormDataJson = projectLink.SyncContractForm(contract.FormDataJson);
             if (canFinance)
             {
                 var existingMilestoneIds = contract.Milestones.Select(m => m.Id).ToHashSet();
@@ -395,8 +412,10 @@ public static class ContractsEndpoints
             }
             if (contract.WorkflowStatus == "active" && contract.Milestones.Count == 0)
                 return Results.BadRequest(new { message = "Aktif sözleşme için ödeme planı gereklidir." });
-            access.Audit(principal, "contract.update", contract.Id, new { contract.WorkflowStatus }, contract);
-            await db.SaveChangesAsync(cancellationToken);
+            access.Audit(principal, "contract.update", contract.Id, new { contract.WorkflowStatus, coveredMolds = contract.MoldCoverage.Count }, contract);
+            try { await db.SaveChangesAsync(cancellationToken); }
+            catch (DbUpdateException ex) when (ContractMoldLinks.IsAssignmentConflict(ex))
+            { return Results.Conflict(new { message = "Kalıp ataması değişti. Projeyi kontrol edip tekrar deneyin." }); }
 
             var updatedContract = await GetContractDetailAsync(
                 db,
@@ -534,7 +553,8 @@ public static class ContractsEndpoints
                                 milestone.PaymentTracking.Status,
                                 milestone.PaymentTracking.DueDaysOverride)))
                     .ToList(), contract.WorkflowStatus, contract.CreatedByUserId, contract.AssignedToUserId,
-                contract.ReturnReason, contract.Version))
+                contract.ReturnReason, contract.Version, contract.ProjectId,
+                contract.MoldCoverage.Select(link => link.ProjectMoldSupplierId).ToList()))
             .FirstOrDefaultAsync(cancellationToken);
     }
 

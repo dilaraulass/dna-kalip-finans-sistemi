@@ -6,6 +6,8 @@ import { openContractPrint } from "../services/contractPrint";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { useFormChanges } from "../components/UnsavedChanges/useUnsavedChanges";
+import DocumentProjectPicker from "../components/Projects/DocumentProjectPicker";
+import ContractMoldFields from "../components/Projects/ContractMoldFields";
 import ContractWorkflow from "../components/ContractWorkflow";
 import Drawer from "../components/Drawer/Drawer";
 import {
@@ -80,6 +82,9 @@ const INITIAL_CONTRACT_FORM = {
   customerName: "",
   customerProject: "",
   workOrderNumber: "",
+  projectId: "",
+  moldSupplierIds: null,
+  clearProject: false,
   referenceNumber: "",
   partName: "",
   moldCount: "1",
@@ -489,6 +494,8 @@ function applyContractTypeDefaults(form, contractType) {
 
 function buildNextContractForm(currentForm, event) {
   const { checked, name, type, value } = event.target;
+  if (name === "projectSelection") return { ...currentForm, ...value,
+    ...(value.projectId !== currentForm.projectId && { moldSupplierIds: [] }) };
   const nextValue = type === "checkbox" ? checked : value;
   const nextForm = {
     ...currentForm,
@@ -502,6 +509,7 @@ function buildNextContractForm(currentForm, event) {
     return {
       ...nextForm,
       companyName: selectedCompanyName,
+      ...(nextValue !== currentForm.companyId && { moldSupplierIds: [] }),
     };
   }
 
@@ -518,6 +526,7 @@ function buildNextContractForm(currentForm, event) {
         contractType: validContractType,
         companyId: "",
         companyName: "",
+        moldSupplierIds: [],
       },
       validContractType,
     );
@@ -545,6 +554,10 @@ function buildContractFormFromDetail(contract) {
   if (parsedFormData) {
     return {
       ...parsedFormData,
+      projectId: contract.projectId || "",
+      moldSupplierIds: contract.moldSupplierIds ?? [],
+      clearProject: false,
+      workOrderNumber: contract.projectId ? contract.workOrderNumber || "" : parsedFormData.workOrderNumber,
       companyId: parsedFormData.companyId || contract.company?.id || "",
       companyName: parsedFormData.companyName || contract.company?.name || "",
     };
@@ -563,6 +576,8 @@ function buildContractFormFromDetail(contract) {
     projectNumber: contract.projectNumber || "",
     customerProject: contract.customerProject || "",
     workOrderNumber: contract.workOrderNumber || "",
+    projectId: contract.projectId || "",
+    moldSupplierIds: contract.moldSupplierIds ?? [],
     referenceNumber: contract.referenceNumber || "",
     partName: contract.partName || "",
     moldCount: String(contract.moldCount || INITIAL_CONTRACT_FORM.moldCount),
@@ -702,6 +717,9 @@ function buildContractPayload(form) {
     projectNumber: form.projectNumber.trim() || null,
     customerProject: form.customerProject.trim() || null,
     workOrderNumber: form.workOrderNumber.trim() || null,
+    projectId: form.projectId || null,
+    moldSupplierIds: form.moldSupplierIds,
+    clearProject: form.clearProject,
     referenceNumber: form.referenceNumber.trim() || null,
     partName: form.partName.trim() || null,
     moldCount: Number(form.moldCount || 1),
@@ -1534,6 +1552,17 @@ function CreateContractForm({
         ))}
       </div>
 
+      {!readOnly && can("projects.view") && <DocumentProjectPicker projectId={form.projectId}
+        workOrderNumber={form.workOrderNumber} disabled={submitting}
+        onChange={(projectId, workOrderNumber) => onChange({ target: { name: "projectSelection", value: {
+          projectId, workOrderNumber, clearProject: !projectId && Boolean(form.projectId || form.clearProject),
+        } } })} />}
+
+      {!readOnly && can("projects.view") && form.financeTab === "tedarikci" && form.projectId &&
+        <ContractMoldFields key={`${form.projectId}:${form.companyId}`} projectId={form.projectId} companyId={form.companyId}
+          selected={form.moldSupplierIds ?? []} disabled={submitting}
+          onChange={(value) => onChange({ target: { name: "moldSupplierIds", value } })} />}
+
       <div className="contract-document-stack">
         <A4Page financeTab={form.financeTab} pageNum={1} totalPages={totalPages}>
             <ContractDocumentHeader form={form} onChange={onChange} />
@@ -1652,6 +1681,7 @@ function CreateContractForm({
                     name="workOrderNumber"
                     value={form.workOrderNumber}
                     onChange={onChange}
+                    readOnly={Boolean(form.projectId)}
                   />
                   <EditableField
                     label="Parça Adı"

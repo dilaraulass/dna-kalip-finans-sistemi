@@ -18,6 +18,7 @@ public class Contract
     public Guid? CompanyId { get; set; }
     public string? CustomerProject { get; set; }
     public string? WorkOrderNumber { get; set; }
+    public Guid? ProjectId { get; set; }
     public string? ReferenceNumber { get; set; }
     public string? PartName { get; set; }
     public int MoldCount { get; set; } = 1;
@@ -35,4 +36,12 @@ public class Contract
 
     public Company? Company { get; set; }
     public ICollection<ContractMilestone> Milestones { get; set; } = [];
+    public ICollection<ContractMoldCoverage> MoldCoverage { get; set; } = [];
+}
+
+public class ContractMoldCoverage
+{
+    public Guid ContractId { get; set; }
+    public Guid ProjectMoldSupplierId { get; set; }
+    public ProjectMoldSupplier SupplierAssignment { get; set; } = null!;
 }

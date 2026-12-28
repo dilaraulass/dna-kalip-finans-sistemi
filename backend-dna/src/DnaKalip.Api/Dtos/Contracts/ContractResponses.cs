@@ -50,7 +50,9 @@ public sealed record ContractDetailResponse(
     Guid? CreatedByUserId,
     Guid? AssignedToUserId,
     string? ReturnReason,
-    byte[] Version);
+    byte[] Version,
+    Guid? ProjectId,
+    IReadOnlyCollection<Guid> MoldSupplierIds);
 
 public sealed record CompanySummaryResponse(
     Guid Id,

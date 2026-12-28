@@ -11,6 +11,7 @@ const REVIEW_FIELD_ORDER = [
   'amount',
   'currency',
   'dueDays',
+  'supplierContractId',
 ];
 
 const DUPLICATE_INVOICE_MESSAGES = new Set([
@@ -61,6 +62,8 @@ export function validateInvoiceDraftFields(draft, duplicateKeys = new Set(), bat
   const errors = {};
   const add = (field, message) => { errors[field] = [...(errors[field] || []), message]; };
   if (!form.companyId) add('companyId', 'Firma seçin.');
+  if (form.projectId && form.projectCostKind === 'contract' && !form.supplierContractId)
+    add('supplierContractId', 'Tedarikçi sözleşmesini seçin.');
   if (!Number.isInteger(Number(form.expenseTypeId)) || Number(form.expenseTypeId) <= 0)
     add('expenseTypeId', 'Gider türü seçin.');
   if (!Number.isFinite(Number(form.amount)) || Number(form.amount) <= 0)
@@ -112,6 +115,9 @@ export function draftToExpensePayload(draft, companies) {
   return {
     companyId: form.companyId,
     workOrderNumber: form.workOrderNumber.trim() || null,
+    ...(form.projectId && { projectId: form.projectId }),
+    ...(form.projectId && form.projectCostKind && { projectCostKind: form.projectCostKind,
+      supplierContractId: form.projectCostKind === 'contract' ? form.supplierContractId || null : null }),
     expenseTypeId: Number(form.expenseTypeId),
     description: company?.name || draft.sellerName || '',
     amount: Number(form.amount),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useLeaveConfirmation, useUnsavedChanges } from "../components/UnsavedChanges/useUnsavedChanges";
 import { formsEqual } from "../components/UnsavedChanges/formsEqual";
 import { FiPrinter } from "react-icons/fi";
@@ -188,6 +189,9 @@ function getInvoiceArchiveExportColumns({ displayCurrency }) {
 }
 
 function Finance() {
+  const { search: locationSearch } = useLocation();
+  const invoiceLink = new URLSearchParams(locationSearch).get("invoiceId");
+  const openedInvoiceLink = useRef(null);
   const { can } = useAuth();
   const [financeData, setFinanceData] = useState({
     paymentMilestones: [],
@@ -355,6 +359,21 @@ function Finance() {
       })),
     [displayCurrency, financeData],
   );
+
+  useEffect(() => {
+    if (!invoiceLink || loading || error || !can("finance.view")) return;
+    if (openedInvoiceLink.current === invoiceLink) return;
+    const row = expenseRows.find(item => item.id === invoiceLink);
+    const timer = setTimeout(() => {
+      openedInvoiceLink.current = invoiceLink;
+      if (!row) { setError("Fatura bulunamadı veya arşivlenmiş."); return; }
+      setActiveTab(FINANCE_MODULES.expenses);
+      setDetailUpdateError("");
+      setSelectedRowId(row.id);
+      setSelectedRow(row);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [invoiceLink, loading, error, can, expenseRows]);
 
   const invoiceArchiveRows = useMemo(
     () => [

@@ -150,6 +150,7 @@ try
 {
     await db.Database.MigrateAsync();
     Check(!(await db.Database.GetPendingMigrationsAsync()).Any(), "All migrations applied on isolated database");
+    await ProjectFoundationChecks.VerifyAsync(db, Check);
     var seedInput = args.FirstOrDefault(a => a.StartsWith("--verify-json=", StringComparison.Ordinal));
     if (seedInput is not null)
     {
@@ -241,6 +242,7 @@ try
     await AddUser("stranger", roleName);
     await AddUser("approver", "Accounting");
     await Login(technical, "technical@test.local"); await Login(stranger, "stranger@test.local"); await Login(approver, "approver@test.local");
+    await Request(approver, HttpMethod.Get, "/api/projects/types", null, 403);
     await Request(technical, HttpMethod.Get, "/api/users", null, 403);
     await Request(technical, HttpMethod.Post, "/api/roles", new { displayName = "Attack", permissions = new[] { "finance.view" } }, 403);
     await Request(technical, HttpMethod.Get, "/api/finance/exchange-rates", null, 403);
@@ -425,11 +427,12 @@ try
         Check((await throttled.Content.ReadAsStringAsync()).Contains("message"), "Throttle response matches frontend error format");
     }
     await Request(admin, HttpMethod.Get, "/api/auth/me", null, 200);
+    await ProjectApiChecks.VerifyAsync(db, admin, approver, anonymous, Csrf, Check);
     Console.WriteLine($"{checks} checks passed.");
     if (args.Contains("--browser"))
     {
-        Console.WriteLine($"Browser test API: http://127.0.0.1:{port} (isolated database; automatic cleanup in 5 minutes)");
-        await Task.Delay(TimeSpan.FromMinutes(5));
+        Console.WriteLine($"Browser test API: http://127.0.0.1:{port} (isolated database; automatic cleanup in 12 minutes)");
+        await Task.Delay(TimeSpan.FromMinutes(12));
     }
 }
 finally

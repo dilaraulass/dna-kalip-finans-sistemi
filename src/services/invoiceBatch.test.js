@@ -60,6 +60,15 @@ test('isimle eşleşen ve VKN bilgisi boş firmayı yalnızca forma önerir', ()
   assert.equal(draft.companyMatch.method, 'strong-name');
 });
 
+test('toplu faturada proje bağlantısı yalnızca seçilen faturanın kaydına eklenir', () => {
+  const draft = createInvoiceDraft(file, { previews: [], text: '' }, extracted, [company], 'draft-project');
+  const form = { ...draft.form, expenseTypeId: '1', projectId: 'project-a', workOrderNumber: '26031' };
+  const linked = draftToExpensePayload({ ...draft, form }, [company]);
+  assert.equal(linked.projectId, 'project-a');
+  assert.equal(linked.workOrderNumber, '26031');
+  assert.equal('projectId' in draftToExpensePayload({ ...draft, form: { ...form, projectId: '' } }, [company]), false);
+});
+
 test('toplu fatura inceleme durumu güncel doğrulama sonucunu gösterir', () => {
   const draft = createInvoiceDraft(file, { previews: [], text: '' }, extracted, [company], 'draft-1');
   assert.deepEqual(getInvoiceDraftReviewStatus(draft, { expenseTypeId: ['Gider türü seçin.'] }),
@@ -68,6 +77,17 @@ test('toplu fatura inceleme durumu güncel doğrulama sonucunu gösterir', () =>
     { key: 'ready', label: 'Kontrole hazır' });
   assert.deepEqual(getInvoiceDraftReviewStatus({ ...draft, state: 'saved' }),
     { key: 'saved', label: 'Kaydedildi' });
+});
+
+test('toplu faturada sözleşmeye dahil maliyet için sözleşme seçimi gerekir', () => {
+  const draft = createInvoiceDraft(file, { previews: [], text: '' }, extracted, [company], 'draft-cost');
+  Object.assign(draft.form, { expenseTypeId: '2', projectId: 'project-a', projectCostKind: 'contract' });
+  assert.ok(validateInvoiceDraft(draft).includes('Tedarikçi sözleşmesini seçin.'));
+  draft.form.supplierContractId = 'contract-a';
+  assert.deepEqual(validateInvoiceDraft(draft), []);
+  assert.equal(draftToExpensePayload(draft, [company]).supplierContractId, 'contract-a');
+  draft.form.projectCostKind = 'independent';
+  assert.equal(draftToExpensePayload(draft, [company]).supplierContractId, null);
 });
 
 test('ilk eksik alan kullanıcı formundaki doğal sıraya göre seçilir', () => {

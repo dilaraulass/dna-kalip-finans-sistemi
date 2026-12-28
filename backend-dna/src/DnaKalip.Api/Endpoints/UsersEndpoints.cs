@@ -368,6 +368,7 @@ public static class UsersEndpoints
         var grants = Permissions.Effective(role.Permissions.Select(p => new AppPermissionValue(p.Code, true)),
             (overrides ?? []).Select(p => new AppPermissionValue(p.Key, p.Value)), role.Name == AppRoles.Admin).ToHashSet();
         if (grants.Contains(Permissions.ContractsEdit) && !grants.Contains(Permissions.ContractsView)) return "Sözleşme hazırlamak için görüntüleme yetkisi gerekir.";
+        if (grants.Contains(Permissions.ProjectsEdit) && !grants.Contains(Permissions.ProjectsView)) return "Proje düzenlemek için proje görüntüleme yetkisi gerekir.";
         if (grants.Contains(Permissions.FinanceEdit) && (!grants.Contains(Permissions.FinanceView) || !grants.Contains(Permissions.ContractsEdit))) return "Finansal düzenleme için finans görüntüleme ve sözleşme hazırlama yetkileri gerekir.";
         if ((grants.Contains(Permissions.ExpensesEdit) || grants.Contains(Permissions.PaymentsEdit) || grants.Contains(Permissions.Export)) && !grants.Contains(Permissions.FinanceView)) return "Ödeme, gider yönetimi ve çıktı için finans görüntüleme yetkisi gerekir.";
         return null;

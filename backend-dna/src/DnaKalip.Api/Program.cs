@@ -254,6 +254,7 @@ app.MapContractsEndpoints();
 app.MapContractWorkflowEndpoints();
 app.MapCompaniesEndpoints();
 app.MapFinanceEndpoints();
+app.MapProjectEndpoints();
 
 if (!app.Environment.IsDevelopment())
 {

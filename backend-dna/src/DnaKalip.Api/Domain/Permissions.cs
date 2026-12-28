@@ -13,6 +13,8 @@ public static class Permissions
     public const string PaymentsEdit = "payments.edit";
     public const string ExpensesEdit = "expenses.edit";
     public const string Export = "documents.export";
+    public const string ProjectsView = "projects.view";
+    public const string ProjectsEdit = "projects.edit";
     public static readonly Dictionary<string, string> Catalog = new()
     {
         [FinanceView] = "Finansal tutarları görüntüle",
@@ -23,6 +25,8 @@ public static class Permissions
         [PaymentsEdit] = "Ödeme, tahsilat ve fatura takibini güncelle",
         [ExpensesEdit] = "Ek gider faturalarını ve kurları yönet",
         [Export] = "Excel / PDF çıktısı al",
+        [ProjectsView] = "Projeleri görüntüle",
+        [ProjectsEdit] = "Proje oluştur ve düzenle",
     };
     public static bool Has(this ClaimsPrincipal user, string permission) =>
         user.IsInRole(AppRoles.Admin) || user.HasClaim(ClaimType, permission);

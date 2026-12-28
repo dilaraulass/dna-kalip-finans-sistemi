@@ -25,7 +25,10 @@ public sealed record CreateExpenseInvoiceRequest(
     string Status,
     bool InvoiceIssued,
     string? InvoiceNumber,
-    int? ExpenseTypeId = null);
+    int? ExpenseTypeId = null,
+    Guid? ProjectId = null,
+    string? ProjectCostKind = null,
+    Guid? SupplierContractId = null);
 
 public sealed record UpdateExpenseInvoiceRequest(
     Guid? CompanyId,
@@ -40,4 +43,8 @@ public sealed record UpdateExpenseInvoiceRequest(
     string Status,
     bool InvoiceIssued,
     string? InvoiceNumber,
-    int? ExpenseTypeId = null);
+    int? ExpenseTypeId = null,
+    Guid? ProjectId = null,
+    bool ClearProject = false,
+    string? ProjectCostKind = null,
+    Guid? SupplierContractId = null);

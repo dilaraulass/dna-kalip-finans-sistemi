@@ -19,6 +19,9 @@ import {
 } from '../../services/invoiceBatch';
 import { readLocalInvoice } from '../../services/localInvoiceReader';
 import { useUnsavedChanges } from '../UnsavedChanges/useUnsavedChanges';
+import { useAuth } from '../../auth/useAuth';
+import DocumentProjectPicker from '../Projects/DocumentProjectPicker';
+import InvoiceCostFields from '../Projects/InvoiceCostFields';
 
 const newItem = file => ({
   id: crypto.randomUUID(), file, fileName: file.name, selected: true,
@@ -33,6 +36,7 @@ export default function BatchInvoiceImport({
   onSaveBatch,
   onBusyChange,
 }) {
+  const { can } = useAuth();
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -159,7 +163,9 @@ export default function BatchInvoiceImport({
       delete nextItem[field];
       return { ...current, [id]: nextItem };
     });
-    updateItem(id, item => ({ ...item, form: { ...item.form, [field]: value } }));
+    updateItem(id, item => ({ ...item, form: { ...item.form, [field]: value,
+      ...(field === 'companyId' && item.form.companyId !== value && { projectCostKind: '', supplierContractId: '' }),
+    } }));
   }
 
   function openItem(id) {
@@ -337,7 +343,22 @@ export default function BatchInvoiceImport({
             <label><span>Tutar</span><input ref={element => fields.current.set(`${activeItem.id}:amount`, element)} aria-invalid={Boolean(activeValidation.amount)} type="number" min="0" step="0.01" value={activeItem.form.amount} disabled={isBusy} onChange={event => changeForm(activeItem.id, 'amount', event.target.value)} /></label>
             <label><span>Para birimi</span><select value={activeItem.form.currency} disabled={isBusy} onChange={event => changeForm(activeItem.id, 'currency', event.target.value)}>{CURRENCY_OPTIONS.map(currency => <option key={currency}>{currency}</option>)}</select></label>
             <label><span>Vade (gün)</span><input ref={element => fields.current.set(`${activeItem.id}:dueDays`, element)} aria-invalid={Boolean(activeValidation.dueDays)} type="number" min="0" value={activeItem.form.dueDays} disabled={isBusy || activeItem.defaultsLoading} onChange={event => changeForm(activeItem.id, 'dueDays', event.target.value)} /></label>
-            <label><span>İş emri</span><input value={activeItem.form.workOrderNumber} disabled={isBusy} onChange={event => changeForm(activeItem.id, 'workOrderNumber', event.target.value)} /></label>
+            {can("projects.view") && <DocumentProjectPicker key={activeItem.id} projectId={activeItem.form.projectId}
+              workOrderNumber={activeItem.form.workOrderNumber} disabled={isBusy}
+              onChange={(projectId, workOrderNumber) => updateItem(activeItem.id, item => ({
+                ...item, form: { ...item.form, projectId, workOrderNumber,
+                  ...(item.form.projectId !== projectId && { projectCostKind: '', supplierContractId: '' }),
+                },
+              }))} />}
+            {activeItem.form.projectId && can("projects.view") && <InvoiceCostFields
+              key={`${activeItem.id}:${activeItem.form.projectId}:${activeItem.form.companyId}`} form={activeItem.form}
+              disabled={isBusy} validation={activeValidation.supplierContractId}
+              contractRef={element => fields.current.set(`${activeItem.id}:supplierContractId`, element)}
+              onChange={(patch) => updateItem(activeItem.id, item => ({
+                ...item, form: { ...item.form, ...patch },
+              }))} />}
+            <label><span>İş emri</span><input value={activeItem.form.workOrderNumber} disabled={isBusy} readOnly={Boolean(activeItem.form.projectId)}
+              onChange={event => changeForm(activeItem.id, 'workOrderNumber', event.target.value)} /></label>
             <label><span>Ödeme tarihi</span><input type="date" value={activeItem.form.paymentDate} disabled={isBusy} onChange={event => changeForm(activeItem.id, 'paymentDate', event.target.value)} /></label>
             <label><span>Durum</span><select value={activeItem.form.status} disabled={isBusy} onChange={event => changeForm(activeItem.id, 'status', event.target.value)}>{PAYMENT_STATUS_OPTIONS.map(status => <option key={status.value} value={status.value}>{status.label}</option>)}</select></label>
             <label className="invoice-batch-checkbox"><input type="checkbox" checked={activeItem.form.invoiceIssued} disabled={isBusy}

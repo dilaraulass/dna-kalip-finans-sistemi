@@ -24,7 +24,9 @@ public sealed record CreateContractRequest(
     string? ExchangeRateType,
     decimal? FixedExchangeRate,
     string? FormDataJson,
-    bool SaveAsDraft = false);
+    bool SaveAsDraft = false,
+    Guid? ProjectId = null,
+    IReadOnlyList<Guid>? MoldSupplierIds = null);
 
 public sealed record UpdateContractRequest(
     string ContractNumber,
@@ -51,4 +53,7 @@ public sealed record UpdateContractRequest(
     decimal? FixedExchangeRate,
     string? FormDataJson,
     bool SaveAsDraft = false,
-    string? Version = null);
+    string? Version = null,
+    Guid? ProjectId = null,
+    bool ClearProject = false,
+    IReadOnlyList<Guid>? MoldSupplierIds = null);

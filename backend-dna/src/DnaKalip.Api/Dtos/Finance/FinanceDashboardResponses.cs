@@ -67,4 +67,7 @@ public sealed record FinanceExpenseInvoiceResponse(
     string StatusKey,
     string Status,
     int? DaysUntilDue,
-    int? ExpenseTypeId);
+    int? ExpenseTypeId,
+    Guid? ProjectId,
+    string? ProjectCostKind,
+    Guid? SupplierContractId);

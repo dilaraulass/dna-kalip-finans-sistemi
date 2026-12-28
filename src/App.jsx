@@ -2,6 +2,7 @@ import { Routes, Route, Navigate, NavLink, useLocation } from "react-router-dom"
 import Finance from "./pages/Finance";
 import Contracts from "./pages/Contracts";
 import Companies from "./pages/Companies";
+import Projects from "./pages/Projects";
 import PaymentTracking from "./pages/PaymentTracking";
 import Login from "./pages/Login";
 import Users from "./pages/Users";
@@ -12,7 +13,7 @@ import logo from "./assets/logo.png";
 import { FaBuilding, FaFileContract, FaUsers } from "react-icons/fa";
 import { FaMoneyBillTrendUp } from "react-icons/fa6";
 import { HiBars3 } from "react-icons/hi2";
-import { FiLogOut } from "react-icons/fi";
+import { FiFolder, FiLogOut } from "react-icons/fi";
 import { useState } from "react";
 import { useAuth } from "./auth/useAuth";
 import { useLeaveConfirmation } from "./components/UnsavedChanges/useUnsavedChanges";
@@ -100,6 +101,11 @@ function App() {
             {sidebarOpen && <span>Sözleşmeler</span>}
           </NavLink>}
 
+          {can("projects.view") && <NavLink to="/projects" className="menu-item" data-label="Proje Takip">
+            <FiFolder size={20} />
+            {sidebarOpen && <span>Proje Takip</span>}
+          </NavLink>}
+
           <NavLink to="/companies" className="menu-item" data-label="Firmalar">
             <FaBuilding size={20} />
             {sidebarOpen && <span>Firmalar</span>}
@@ -150,6 +156,9 @@ function App() {
           <Route path="/finance" element={<Finance />} />
           <Route path="/contracts" element={can("contracts.view") ? <Contracts /> : <p>Sözleşme görüntüleme yetkiniz yok.</p>} />
           <Route path="/companies" element={<Companies />} />
+          <Route path="/projects" element={can("projects.view") ? <Projects /> : <p>Proje görüntüleme yetkiniz yok.</p>} />
+          <Route path="/projects/finance" element={can("projects.view") && can("finance.view")
+            ? <Projects key="project-finance" finance /> : <p>Proje finans bilgilerini görüntüleme yetkiniz yok.</p>} />
           <Route path="/payments" element={<PaymentTracking />} />
           {isAdmin && <Route path="/users" element={<Users />} />}
           {isAdmin && <Route path="/users/activities" element={<UserActivities />} />}

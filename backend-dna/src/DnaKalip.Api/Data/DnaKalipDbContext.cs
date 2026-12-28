@@ -8,6 +8,13 @@ public class DnaKalipDbContext(DbContextOptions<DnaKalipDbContext> options)
     : DbContext(options)
 {
     public DbSet<Company> Companies => Set<Company>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectReference> ProjectReferences => Set<ProjectReference>();
+    public DbSet<ProjectMold> ProjectMolds => Set<ProjectMold>();
+    public DbSet<ProjectMoldOperation> ProjectMoldOperations => Set<ProjectMoldOperation>();
+    public DbSet<ProjectMoldSupplier> ProjectMoldSuppliers => Set<ProjectMoldSupplier>();
+    public DbSet<ProjectType> ProjectTypes => Set<ProjectType>();
+    public DbSet<OperationType> OperationTypes => Set<OperationType>();
     public DbSet<Contract> Contracts => Set<Contract>();
     public DbSet<ContractMilestone> ContractMilestones => Set<ContractMilestone>();
     public DbSet<PaymentTracking> PaymentTrackings => Set<PaymentTracking>();
@@ -25,6 +32,7 @@ public class DnaKalipDbContext(DbContextOptions<DnaKalipDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.ConfigureProjects();
 
         modelBuilder.Entity<Company>(entity =>
         {
@@ -105,6 +113,13 @@ public class DnaKalipDbContext(DbContextOptions<DnaKalipDbContext> options)
 
         modelBuilder.Entity<ExpenseInvoice>(entity =>
         {
+            entity.Property(invoice => invoice.ProjectCostKind).HasMaxLength(20);
+            entity.HasOne<Contract>().WithMany().HasForeignKey(invoice => invoice.SupplierContractId).OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(table => table.HasCheckConstraint("CK_ExpenseInvoices_ProjectCost",
+                "([ProjectCostKind] IS NULL AND [SupplierContractId] IS NULL) OR " +
+                "([ProjectId] IS NOT NULL AND [ProjectCostKind] IS NOT NULL AND " +
+                "(([ProjectCostKind] = 'independent' AND [SupplierContractId] IS NULL) OR " +
+                "([ProjectCostKind] = 'contract' AND [SupplierContractId] IS NOT NULL)))"));
             entity.Property(invoice => invoice.SourceInvoiceId).HasMaxLength(128).UseCollation("Latin1_General_100_BIN2");
             entity.HasIndex(invoice => invoice.SourceInvoiceId).IsUnique().HasFilter("[SourceInvoiceId] IS NOT NULL");
             entity.HasOne(invoice => invoice.ExpenseType)
@@ -210,7 +225,9 @@ public class DnaKalipDbContext(DbContextOptions<DnaKalipDbContext> options)
             entity.HasKey(p => new { p.RoleId, p.Code });
             entity.Property(p => p.Code).HasMaxLength(80);
             entity.HasOne(p => p.Role).WithMany(r => r.Permissions).HasForeignKey(p => p.RoleId);
-            entity.HasData(Permissions.Catalog.Keys.Select(code => new RolePermission
+            entity.HasData(Permissions.Catalog.Keys
+                .Where(code => code is not (Permissions.ProjectsView or Permissions.ProjectsEdit))
+                .Select(code => new RolePermission
             {
                 RoleId = Guid.Parse("b8c99520-5c0f-4b31-a1b9-2c23cfcaf5f7"), Code = code,
             }));

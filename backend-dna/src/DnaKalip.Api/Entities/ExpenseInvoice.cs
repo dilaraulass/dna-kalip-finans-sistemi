@@ -8,6 +8,9 @@ public class ExpenseInvoice
     public int? ExpenseTypeId { get; set; }
     public ExpenseType? ExpenseType { get; set; }
     public string? WorkOrderNumber { get; set; }
+    public Guid? ProjectId { get; set; }
+    public string? ProjectCostKind { get; set; }
+    public Guid? SupplierContractId { get; set; }
     public string? InvoiceType { get; set; }
     public string Description { get; set; } = string.Empty;
     public decimal Amount { get; set; }

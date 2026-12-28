@@ -3,6 +3,8 @@ import { useAuth } from "../../auth/useAuth";
 import { useFormChanges, useLeaveConfirmation } from "../UnsavedChanges/useUnsavedChanges";
 import { FormScopeContext } from "../UnsavedChanges/UnsavedChangesContext";
 import InvoiceImport from './InvoiceImport';
+import DocumentProjectPicker from "../Projects/DocumentProjectPicker";
+import InvoiceCostFields from "../Projects/InvoiceCostFields";
 import { mergeInvoiceSuggestions } from '../../services/invoiceExtraction';
 import { createCompany } from "../../services/companiesApi";
 import { getExpenseTypes, getCompanyExpenseDefaults } from "../../services/financeApi";
@@ -19,6 +21,10 @@ import "../FinanceDetail/FinanceDetail.css";
 function getInitialForm(selectedRow) {
   return {
     companyId: selectedRow?.companyId || "",
+    projectId: selectedRow?.projectId || "",
+    projectCostKind: selectedRow?.projectCostKind || "",
+    supplierContractId: selectedRow?.supplierContractId || "",
+    clearProject: false,
     workOrderNumber:
       selectedRow?.workOrder === "GENEL" ? "" : selectedRow?.workOrder || "",
     invoiceType: selectedRow?.invoiceType || "",
@@ -91,7 +97,9 @@ function ExpenseDetail({
     const controller = new AbortController();
     defaultsRequest.current = controller;
     const preserveType = () => fromInvoice && touchedFields.current.has('expenseTypeId');
-    setForm((current) => ({ ...current, companyId, dueDays: touchedFields.current.has('dueDays') ? current.dueDays : "", expenseTypeId: preserveType() ? current.expenseTypeId : "" }));
+    setForm((current) => ({ ...current, companyId,
+      ...(current.companyId !== companyId && { projectCostKind: "", supplierContractId: "" }),
+      dueDays: touchedFields.current.has('dueDays') ? current.dueDays : "", expenseTypeId: preserveType() ? current.expenseTypeId : "" }));
     setDefaultsMessage("");
     setDefaultsLoading(Boolean(companyId));
     if (!companyId) return;
@@ -173,6 +181,10 @@ function ExpenseDetail({
     onSave?.({
       companyId: form.companyId,
       workOrderNumber: form.workOrderNumber || null,
+      projectId: form.projectId || null,
+      projectCostKind: form.projectId ? form.projectCostKind || null : null,
+      supplierContractId: form.projectId && form.projectCostKind === "contract" ? form.supplierContractId || null : null,
+      clearProject: form.clearProject,
       invoiceType: form.invoiceType || null,
       expenseTypeId: Number(form.expenseTypeId),
       description: selectedCompany?.name || form.description,
@@ -372,12 +384,24 @@ function ExpenseDetail({
             </select>
           </label>
 
+          {can("projects.view") && <DocumentProjectPicker projectId={form.projectId}
+            workOrderNumber={form.workOrderNumber} disabled={saving || archiving}
+            onChange={(projectId, workOrderNumber) => {
+              touchedFields.current.add("workOrderNumber");
+              setForm((current) => ({ ...current, projectId, workOrderNumber,
+                ...(current.projectId !== projectId && { projectCostKind: "", supplierContractId: "" }),
+                clearProject: !projectId && Boolean(current.projectId || current.clearProject) }));
+            }} />}
+          {form.projectId && can("projects.view") && <InvoiceCostFields key={`${form.projectId}:${form.companyId}`}
+            form={form} disabled={saving || archiving}
+            onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} />}
           <label>
             <span>İş Emri</span>
             <input
               type="text"
               name="workOrderNumber"
               value={form.workOrderNumber}
+              readOnly={Boolean(form.projectId)}
               onChange={handleChange}
             />
           </label>

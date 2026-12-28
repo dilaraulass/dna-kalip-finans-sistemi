@@ -39,6 +39,11 @@ public static class UserActivitiesEndpoints
                                 audit.Action == "expense.create" ? "Ek gider faturası ekleme" :
                                 audit.Action == "expense.update" ? "Ek gider faturası düzenleme" :
                                 audit.Action == "expense.archive" ? "Ek gider faturası silme" :
+                                  audit.Action == "project.create" ? "Proje oluşturma" :
+                                  audit.Action == "project.update" ? "Proje düzenleme" :
+                                  audit.Action == "project.dates" ? "Proje tarihlerini düzenleme" :
+                                  audit.Action == "project-type.create" ? "Proje türü ekleme" :
+                                  audit.Action == "project.finance-override" ? "Proje finansına manuel tutar girme" :
                                 audit.Action == "user.create" ? "Kullanıcı oluşturma" :
                                 audit.Action == "user.update" ? "Kullanıcı güncelleme" :
                                 audit.Action == "role.create" ? "Rol oluşturma" :
