@@ -192,11 +192,21 @@ public sealed class ContractMilestoneSyncService
                 continue;
             }
 
+            var manualAmounts = option.Rows.Select(row => GetDecimal(root, row.AmountField)).ToArray();
+            var remaining = Math.Max(0, totalAmount);
+            var fullyAutomatic = manualAmounts.All(amount => amount is null);
             for (var rowIndex = 0; rowIndex < option.Rows.Length; rowIndex++)
             {
                 var row = option.Rows[rowIndex];
-                var amount = GetDecimal(root, row.AmountField)
-                    ?? (totalAmount > 0 ? totalAmount * row.Rate / 100 : 0);
+                var automatic = decimal.Round(Math.Max(0, totalAmount) * row.Rate / 100,
+                    2, MidpointRounding.AwayFromZero);
+                // Keep fully automatic plans equal to the contract even after rounding each row.
+                if (fullyAutomatic)
+                {
+                    automatic = rowIndex == option.Rows.Length - 1 ? remaining : Math.Min(remaining, automatic);
+                    remaining -= automatic;
+                }
+                var amount = manualAmounts[rowIndex] ?? automatic;
 
                 if (ShouldSplitByMold(
                         contractType,
@@ -252,6 +262,8 @@ public sealed class ContractMilestoneSyncService
             amount / partCount,
             2,
             MidpointRounding.AwayFromZero);
+        if (amount >= 0 && roundedShare * (partCount - 1) > amount)
+            roundedShare = decimal.Floor(amount * 100 / (partCount - 1)) / 100;
 
         return partIndex == partCount - 1
             ? amount - (roundedShare * (partCount - 1))

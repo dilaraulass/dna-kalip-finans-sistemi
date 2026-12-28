@@ -105,6 +105,20 @@ Check(
     roundedSecondMilestone.SequenceEqual([133.33m, 133.33m, 133.34m]) &&
     roundedSecondMilestone.Sum() == 400m,
     "TMP equal split keeps the exact milestone total");
+var centContract = new Contract
+{
+    ContractType = "OFT", FinanceTab = "tedarikci", MoldCount = 1, TotalAmount = 100.01m,
+    FormDataJson = """{"supplierPaymentOption1":true}""",
+};
+new ContractMilestoneSyncService().SyncFromFormData(centContract);
+Check(centContract.Milestones.OrderBy(item => item.SortOrder).Select(item => item.Amount)
+    .SequenceEqual([40m, 20m, 20m, 20.01m]), "Supplier automatic installments keep the total after cent rounding");
+centContract.ContractType = "TMP";
+centContract.TotalAmount = 370000.50m;
+centContract.FormDataJson = """{"supplierPaymentOption2":true,"supplierOpt2Amount40":"148.000,20"}""";
+new ContractMilestoneSyncService().SyncFromFormData(centContract);
+Check(centContract.Milestones.OrderBy(item => item.SortOrder).Select(item => item.Amount)
+    .SequenceEqual([222000.30m, 148000.20m]), "Supplier automatic and manual rows retain their exact decimal amounts");
 var redacted = FinancialVisibility.Redact(JsonNode.Parse("""
 {"totalAmount":9876,"milestones":[{"amount":456,"rate":30}],"formDataJson":"{\"partName\":\"Part\",\"totalAmount\":9876,\"moldAmounts\":{\"0\":456},\"futureField\":42}","exchangeRates":{"EUR":80}}
 """))!;

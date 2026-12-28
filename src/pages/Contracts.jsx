@@ -20,6 +20,14 @@ import {
 import { getCompanies } from "../services/companiesApi";
 import logo from "../assets/logo.png";
 import { formatDate } from "../services/tableDisplay";
+import {
+  contractAmountPattern,
+  formatContractAmount,
+  normalizeContractAmounts,
+  parseContractAmount,
+  supplierMoldAmount,
+  supplierPaymentAmounts,
+} from "../services/contractAmounts";
 import "./Contracts.css";
 
 const FINANCE_TAB_LABELS = {
@@ -641,7 +649,7 @@ function numberToTurkishWords(value) {
 }
 
 function formatAmountInWords(amount, currency) {
-  const parsedAmount = parseAmount(amount);
+  const parsedAmount = parseContractAmount(amount);
   if (!parsedAmount) return "";
 
   return `${numberToTurkishWords(parsedAmount)} ${currency || ""}`.trim();
@@ -659,7 +667,7 @@ function getSupplierMoldAmountKey(optionName, rowIndex, moldIndex) {
 }
 
 function calculatePaymentAmount(totalAmount, rate, currency) {
-  const amount = (parseAmount(totalAmount) * (Number(rate) || 0)) / 100;
+  const amount = ((parseContractAmount(totalAmount) ?? 0) * (Number(rate) || 0)) / 100;
 
   if (!amount) return "-";
 
@@ -697,13 +705,13 @@ function buildContractPayload(form) {
     referenceNumber: form.referenceNumber.trim() || null,
     partName: form.partName.trim() || null,
     moldCount: Number(form.moldCount || 1),
-    totalAmount: parseAmount(form.totalAmount),
+    totalAmount: parseContractAmount(form.totalAmount) ?? 0,
     currency: form.currency,
     exchangeRateType: form.exchangeRateType || null,
     fixedExchangeRate: form.fixedExchangeRate
       ? parseAmount(form.fixedExchangeRate)
       : null,
-    formDataJson: JSON.stringify(form),
+    formDataJson: JSON.stringify(normalizeContractAmounts(form)),
   };
 }
 
@@ -2103,16 +2111,11 @@ function SupplierPaymentTermsSection({ form, onChange, onNestedChange }) {
     <section className="contract-document-section">
       <h3>Madde 6: Ticari Şartlar ve Ödeme Planı</h3>
       <div className="contract-document-amount-grid">
-        <EditableField
-          label="Toplam Anlaşma Bedeli"
-          name="totalAmount"
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.totalAmount}
-          onChange={onChange}
-          required
-        />
+        <label>
+          <span>Toplam Anlaşma Bedeli</span>
+          <ContractAmountInput aria-label="Toplam Anlaşma Bedeli" name="totalAmount"
+            value={form.totalAmount} onChange={onChange} required />
+        </label>
 
         <label>
           <span>Para Birimi</span>
@@ -2245,6 +2248,12 @@ function SupplierPaymentOption({
   onNestedChange,
   splitRowIndexes = [0],
 }) {
+  const automaticAmounts = checked ? supplierPaymentAmounts(
+    form.totalAmount,
+    rows.map(([rate]) => Number(rate.slice(1))),
+    rows.map(([, amountName]) => form[amountName]),
+  ) : [];
+  const moldIndexes = getMoldIndexes(form.moldCount);
   return (
     <div className="contract-payment-option">
       <CheckboxField
@@ -2263,18 +2272,23 @@ function SupplierPaymentOption({
           </tr>
         </thead>
         <tbody>
-          {rows.map(([rate, amountName, condition], rowIndex) => (
+          {rows.map(([rate, amountName, condition], rowIndex) => {
+            const automaticAmount = automaticAmounts[rowIndex] ?? null;
+            const rowAmount = parseContractAmount(form[amountName]) ?? automaticAmount;
+            return (
             <tr key={`${optionName}-${rate}-${amountName}`}>
               <td>{rate}</td>
               <td>
-                <input
+                <ContractAmountInput
+                  aria-label={`${title} ${rate} tutarı (${rowIndex + 1}. satır)`}
                   name={amountName}
                   value={form[amountName]}
+                  automaticAmount={automaticAmount}
                   onChange={onChange}
                 />
                 {checked && splitRowIndexes.includes(rowIndex) && (
                   <div className="contract-mold-subfields payment">
-                    {getMoldIndexes(form.moldCount).map((moldIndex) => {
+                    {moldIndexes.map((moldIndex) => {
                       const fieldKey = getSupplierMoldAmountKey(
                         optionName,
                         rowIndex,
@@ -2284,8 +2298,10 @@ function SupplierPaymentOption({
                       return (
                         <label key={fieldKey}>
                           <span>{moldIndex + 1}. Kalıp:</span>
-                          <input
-                            value={form.moldAmounts?.[fieldKey] || ""}
+                          <ContractAmountInput
+                            aria-label={`${title} ${rate} ${moldIndex + 1}. kalıp tutarı`}
+                            value={form.moldAmounts?.[fieldKey]}
+                            automaticAmount={supplierMoldAmount(rowAmount, moldIndexes.length, moldIndex)}
                             onChange={(event) =>
                               onNestedChange(
                                 "moldAmounts",
@@ -2302,7 +2318,8 @@ function SupplierPaymentOption({
               </td>
               <td>{condition}</td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -2335,16 +2352,11 @@ function CustomerPaymentTermsSection({ form, onChange }) {
     <section className="contract-document-section">
       <h3>Madde 4: Ticari Şartlar ve Ödeme Planı</h3>
       <div className="contract-document-amount-grid">
-        <EditableField
-          label="Toplam Satış Bedeli"
-          name="totalAmount"
-          type="number"
-          min="0"
-          step="0.01"
-          value={form.totalAmount}
-          onChange={onChange}
-          required
-        />
+        <label>
+          <span>Toplam Satış Bedeli</span>
+          <ContractAmountInput aria-label="Toplam Satış Bedeli" name="totalAmount"
+            value={form.totalAmount} onChange={onChange} required />
+        </label>
 
         <label>
           <span>Para Birimi</span>
@@ -2614,6 +2626,27 @@ function CheckboxField({ name, checked, onChange, label, boldText }) {
         {label}
       </span>
     </label>
+  );
+}
+
+function ContractAmountInput({ value, automaticAmount = null, ...inputProps }) {
+  const [editing, setEditing] = useState(false);
+  const manualValue = value ?? "";
+  const displayedValue = editing
+    ? manualValue
+    : formatContractAmount(String(manualValue).trim() === "" ? automaticAmount : manualValue);
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      pattern={contractAmountPattern}
+      title="Örnek tutar: 370.000,50"
+      placeholder={automaticAmount === null ? undefined : formatContractAmount(automaticAmount)}
+      value={displayedValue}
+      onFocus={() => setEditing(true)}
+      onBlur={() => setEditing(false)}
+      {...inputProps}
+    />
   );
 }
 
